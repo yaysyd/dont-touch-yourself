@@ -26,7 +26,7 @@ jobs:
             if((await p.evaluate(()=>qa.daily())).bank!==before.bank+100)throw Error('Daily reward failed');
             await p.locator('#closeDaily').click();
             await p.locator('#openSkins').click();
-            if(await p.locator('.skinTile').count()!==45)throw Error('Skin collection');
+            if(await p.locator('.skinTile').count()!==46)throw Error('Skin collection');
             if(await p.locator('.skinTile').filter({hasText:'UNKNOWN'}).count()!==5)throw Error('Secret skins');
             await p.locator('#skinFilters button').filter({hasText:'CLASSIC'}).click();
             if(await p.locator('.skinTile').count()!==20)throw Error('Classic collection');
