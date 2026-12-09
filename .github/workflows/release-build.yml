@@ -1,0 +1,30 @@
+name: CrazyGames release build
+on: [push, workflow_dispatch]
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p release
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          s=Path('index.html').read_text()
+          s=s.replace('<script>', '<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script><script>',1)
+          s=s.replace('let adBusy=false', 'let sdkReady=false;function gameplay(active){if(sdkReady)try{const g=window.CrazyGames.SDK.game;active?g.gameplayStart():g.gameplayStop()}catch{}}let adBusy=false',1)
+          s=s.replace("mode='run';", "mode='run';gameplay(true);")
+          s=s.replace("mode='offer';", "mode='offer';gameplay(false);")
+          s=s.replace("mode='over';", "mode='over';gameplay(false);")
+          s=s.replace("mode='menu';", "mode='menu';gameplay(false);") if False else s
+          s=s.replace("then(()=>{adReady=sdk.environment", "then(()=>{sdkReady=true;if(mode==='run')gameplay(true);adReady=sdk.environment",1)
+          Path('release/index.html').write_text(s)
+          with zipfile.ZipFile('dont-touch-yourself-v1.6-crazygames.zip','w',zipfile.ZIP_DEFLATED) as z:
+              z.write('release/index.html','index.html')
+          PY
+      - run: |
+          node -e "const s=require('fs').readFileSync('release/index.html','utf8');for(const m of s.matchAll(/<script(?: [^>]*)?>([\\s\\S]*?)<\\/script>/g))if(m[1].trim())new Function(m[1])"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dont-touch-yourself-v1.6-crazygames
+          path: dont-touch-yourself-v1.6-crazygames.zip
