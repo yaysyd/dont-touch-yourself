@@ -1,0 +1,14 @@
+name: Story visual review
+on: [push]
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{const b=await chromium.launch({args:['--no-sandbox']});const p=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await p.goto('file://'+process.cwd()+'/index.html');await p.click('#storyStart');for(let i=0;i<5;i++){await p.waitForTimeout(i===0?2500:5000);const jpg=await p.screenshot({type:'jpeg',quality:45});console.log('STORYFRAME'+i+':'+jpg.toString('base64'));}await b.close()})().catch(e=>{console.error(e);process.exit(1)});
+          JS
