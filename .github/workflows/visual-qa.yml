@@ -96,6 +96,23 @@ jobs:
             if(errors.length)throw Error(errors.join('\n'));
             await p.close();
           }
+          const p=await b.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+          await p.goto('http://localhost:8080/?qa=1&ads=1');
+          await p.waitForFunction(()=>window.qa);
+          await p.locator('#openDaily').click();
+          if(await p.locator('#weeklyTasks button').count()!==3)throw Error('Weekly missions missing');
+          for(let i=0;i<15;i++)await p.locator('#chronoAd').click();
+          if(!(await p.evaluate(()=>qa.collection())).owned.includes(45))throw Error('Chrono ad unlock');
+          await p.reload();await p.waitForFunction(()=>window.qa);
+          if(!(await p.evaluate(()=>qa.collection())).owned.includes(45))throw Error('Chrono persistence');
+          await p.close();
+          const d=await b.newPage();
+          await d.goto('http://localhost:8080/?qa=1');
+          await d.evaluate(()=>{const x=new Date(),day=Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())/86400000;localStorage.setItem('echo-daily-v1',JSON.stringify({day,last:day-1,streak:6,chronoAds:0,progress:[0,0,0],claimed:[false,false,false]}))});
+          await d.reload();await d.waitForFunction(()=>window.qa);
+          await d.locator('#openDaily').click();await d.locator('#claimDaily').click();
+          if(!(await d.evaluate(()=>qa.collection())).owned.includes(45))throw Error('Chrono day seven unlock');
+          await d.close();
           await b.close();
           JS
       - uses: actions/upload-artifact@v4
