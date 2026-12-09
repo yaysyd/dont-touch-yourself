@@ -1,0 +1,41 @@
+name: Visual QA
+on: [push, workflow_dispatch]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8080 &
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import fs from 'node:fs';
+          fs.mkdirSync('qa',{recursive:true});
+          const b=await chromium.launch();
+          for(const [name,width,height] of [['mobile',390,844],['desktop',1280,720]]){
+            const p=await b.newPage({viewport:{width,height},hasTouch:name==='mobile'});
+            p.on('pageerror',e=>{throw e});
+            await p.goto('http://localhost:8080/?qa=1');
+            await p.screenshot({path:'qa/'+name+'-menu.png'});
+            await p.locator('#play').click();
+            await p.waitForTimeout(11000);
+            const state=await p.evaluate(()=>qa.state());
+            console.log(name,state);
+            if(state.echoes<1)throw Error('Echo did not spawn');
+            await p.screenshot({path:'qa/'+name+'-echo.png'});
+            await p.waitForTimeout(2000);
+            if(await p.evaluate(()=>qa.state().mode)!=='over')throw Error('Collision failed');
+            await p.locator('#retry').click();
+            if(await p.evaluate(()=>qa.state().echoes)!==0)throw Error('Retry failed');
+            await p.close();
+          }
+          await b.close();
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-qa
+          path: qa/
