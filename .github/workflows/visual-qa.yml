@@ -16,20 +16,45 @@ jobs:
           fs.mkdirSync('qa',{recursive:true});
           const b=await chromium.launch();
           for(const [name,width,height] of [['mobile',390,844],['desktop',1280,720]]){
-            const p=await b.newPage({viewport:{width,height},hasTouch:name==='mobile'});
-            p.on('pageerror',e=>{throw e});
+            const p=await b.newPage({viewport:{width,height},hasTouch:name==='mobile',isMobile:name==='mobile'});
+            const errors=[];p.on('pageerror',e=>errors.push(String(e)));
             await p.goto('http://localhost:8080/?qa=1');
-            await p.screenshot({path:'qa/'+name+'-menu.png'});
+            await p.waitForFunction(()=>window.qa);
+            await p.locator('#openDaily').click();
+            const before=await p.evaluate(()=>qa.daily());
+            await p.locator('#claimDaily').click();
+            if((await p.evaluate(()=>qa.daily())).bank!==before.bank+100)throw Error('Daily reward failed');
+            await p.locator('#closeDaily').click();
+            await p.locator('#openSkins').click();
+            if(await p.locator('.skinTile').count()!==20)throw Error('Skin collection');
+            await p.locator('#closeSkins').click();
+            await p.locator('#openRecords').click();
+            if(await p.locator('.ranktile').count()!==8)throw Error('Ranks');
+            await p.locator('#closeRecords').click();
             await p.locator('#play').click();
-            await p.waitForTimeout(11000);
             const state=await p.evaluate(()=>qa.state());
-            console.log(name,state);
-            if(state.echoes<1)throw Error('Echo did not spawn');
-            await p.screenshot({path:'qa/'+name+'-echo.png'});
-            await p.waitForTimeout(2000);
-            if(await p.evaluate(()=>qa.state().mode)!=='over')throw Error('Collision failed');
+            if(name==='mobile'){
+              const box=await p.locator('#pad').boundingBox();
+              const x=box.x+box.width/2,y=box.y+box.height/2;
+              const cd=await p.context().newCDPSession(p);
+              await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+              await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+35,y}]});
+              await p.waitForTimeout(300);
+              await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            }else{await p.mouse.move(state.x+100,state.y);await p.mouse.down();await p.waitForTimeout(300);await p.mouse.up()}
+            const moved=await p.evaluate(()=>qa.state());
+            if(Math.hypot(moved.x-state.x,moved.y-state.y)<5)throw Error('Movement failed '+name);
+            const long=await p.evaluate(()=>qa.simulate(900));
+            console.log(name,'accelerated protected simulation',long);
+            if(long.t<899||long.mode!=='run')throw Error('Long simulation failed');
+            await p.screenshot({path:'qa/'+name+'-run.png'});
+            await p.evaluate(()=>qa.finish());
+            await p.screenshot({path:'qa/'+name+'-result.png'});
             await p.locator('#retry').click();
-            if(await p.evaluate(()=>qa.state().echoes)!==0)throw Error('Retry failed');
+            if((await p.evaluate(()=>qa.state())).echoes!==0)throw Error('Retry failed');
+            await p.reload();await p.waitForFunction(()=>window.qa);
+            if((await p.evaluate(()=>qa.daily())).last!==Math.floor(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())/86400000))throw Error('Save failed');
+            if(errors.length)throw Error(errors.join('\n'));
             await p.close();
           }
           await b.close();
