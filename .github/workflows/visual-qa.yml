@@ -26,7 +26,11 @@ jobs:
             if((await p.evaluate(()=>qa.daily())).bank!==before.bank+100)throw Error('Daily reward failed');
             await p.locator('#closeDaily').click();
             await p.locator('#openSkins').click();
-            if(await p.locator('.skinTile').count()!==20)throw Error('Skin collection');
+            if(await p.locator('.skinTile').count()!==45)throw Error('Skin collection');
+            if(await p.locator('.skinTile').filter({hasText:'UNKNOWN'}).count()!==5)throw Error('Secret skins');
+            await p.locator('#skinFilters button').filter({hasText:'CLASSIC'}).click();
+            if(await p.locator('.skinTile').count()!==20)throw Error('Classic collection');
+            await p.locator('#skinFilters button').filter({hasText:'ALL'}).click();
             await p.locator('#closeSkins').click();
             await p.locator('#openRecords').click();
             if(await p.locator('.ranktile').count()!==8)throw Error('Ranks');
@@ -75,6 +79,20 @@ jobs:
             await p.reload();await p.waitForFunction(()=>window.qa);
             await p.locator('#openWorlds').click();
             if(await p.locator('.worldMilestones .earned').count()!==45)throw Error('World persistence');
+            await p.locator('#closeWorlds').click();
+            const collected=await p.evaluate(()=>qa.collection());
+            for(let w=0;w<5;w++)for(let k=0;k<3;k++)if(!collected.owned.includes(20+w*5+k))throw Error('Missing deterministic skin '+w+':'+k);
+            await p.locator('#openSkins').click();
+            await p.locator('#skinFilters button').filter({hasText:'LABORATORY'}).click();
+            if(await p.locator('.skinTile').count()!==5)throw Error('World filter');
+            const wallet=await p.evaluate(()=>qa.state().bank);
+            await p.locator('.skinTile').first().locator('button').click();
+            if(await p.evaluate(()=>qa.skin())!==20)throw Error('Equip failed');
+            if(await p.evaluate(()=>qa.state().bank)!==wallet)throw Error('Earned skin costs crystals');
+            await p.screenshot({path:'qa/'+name+'-collection.png'});
+            await p.reload();await p.waitForFunction(()=>window.qa);
+            if(await p.evaluate(()=>qa.skin())!==20)throw Error('Equipped skin not saved');
+            console.log(name,'exclusive collection passed',collected);
             if(errors.length)throw Error(errors.join('\n'));
             await p.close();
           }
