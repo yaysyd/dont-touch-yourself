@@ -55,6 +55,27 @@ jobs:
             await p.reload();await p.waitForFunction(()=>window.qa);
             if((await p.evaluate(()=>qa.daily())).last!==Math.floor(Date.UTC(new Date().getFullYear(),new Date().getMonth(),new Date().getDate())/86400000))throw Error('Save failed');
             if(errors.length)throw Error(errors.join('\n'));
+            await p.locator('#openWorlds').click();
+            if(await p.locator('.worldMilestones > div').count()!==45)throw Error('Milestones count');
+            for(let i=1;i<5;i++){
+              const tile=p.locator('.worldTile').nth(i);
+              await tile.locator('button').click();
+              await p.locator('#closeWorlds').click();
+              await p.locator('#play').click();
+              const run=await p.evaluate(()=>qa.simulate(900));
+              if(run.t<899||run.mode!=='run')throw Error('World '+i+' simulation failed');
+              await p.screenshot({path:'qa/'+name+'-world-'+i+'.png'});
+              await p.evaluate(()=>qa.finish());
+              await p.locator('#home').click();
+              await p.locator('#openWorlds').click();
+              if(await tile.locator('.earned').count()!==(i+1)*3)throw Error('World rewards '+i);
+              console.log(name,'world',i,'passed',run);
+            }
+            await p.locator('#closeWorlds').click();
+            await p.reload();await p.waitForFunction(()=>window.qa);
+            await p.locator('#openWorlds').click();
+            if(await p.locator('.worldMilestones .earned').count()!==45)throw Error('World persistence');
+            if(errors.length)throw Error(errors.join('\n'));
             await p.close();
           }
           await b.close();
